@@ -149,6 +149,13 @@ jobs:
               print("  " + name)
           PY
 
+      - name: Upload installable ZIP as a GitHub Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BentleyPlayz-TwitchChat
+          path: BentleyPlayz.TwitchChat.zip
+          if-no-files-found: error
+
       - name: Publish the single ZIP as a GitHub Release asset
         if: github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
