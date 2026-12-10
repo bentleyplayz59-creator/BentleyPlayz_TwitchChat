@@ -7,6 +7,8 @@ namespace BentleyPlayz.TwitchChat;
 
 public sealed class ModEntry : Mod
 {
+    private const string TwitchChannel = "bentleyforgothispassword";
+
     private readonly ConcurrentQueue<string> pendingMessages = new();
     private ModConfig config = new();
     private CancellationTokenSource? lifetime;
@@ -17,7 +19,7 @@ public sealed class ModEntry : Mod
         config = helper.ReadConfig<ModConfig>();
         helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
         helper.Events.GameLoop.GameLaunched += OnGameLaunched;
-        Monitor.Log("Twitch Chat Integration loaded. Set ChannelName in config.json; no Twitch login or API credentials are needed.", LogLevel.Info);
+        Monitor.Log($"Twitch Chat Integration loaded for #{TwitchChannel}. No Twitch login or API credentials are needed.", LogLevel.Info);
     }
 
     private void OnGameLaunched(object? sender, StardewModdingAPI.Events.GameLaunchedEventArgs e)
@@ -34,16 +36,10 @@ public sealed class ModEntry : Mod
             return;
         }
 
-        string channel = config.ChannelName.Trim().TrimStart('@');
-        if (string.IsNullOrWhiteSpace(channel))
-        {
-            Monitor.Log("Twitch is not configured yet. Set ChannelName in config.json to the channel username.", LogLevel.Warn);
-            return;
-        }
-
         lifetime = new CancellationTokenSource();
         twitch = new TwitchIrcClient(
             config,
+            TwitchChannel,
             message => pendingMessages.Enqueue(message),
             Monitor);
         _ = Task.Run(() => twitch.RunAsync(lifetime.Token));
