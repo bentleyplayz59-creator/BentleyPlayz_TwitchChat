@@ -8,12 +8,14 @@ internal sealed class TwitchIrcClient
 {
     private static readonly Uri IrcWebSocketUri = new("wss://irc-ws.chat.twitch.tv:443");
     private readonly ModConfig config;
+    private readonly string channel;
     private readonly Action<string> publish;
     private readonly IMonitor monitor;
 
-    public TwitchIrcClient(ModConfig config, Action<string> publish, IMonitor monitor)
+    public TwitchIrcClient(ModConfig config, string channel, Action<string> publish, IMonitor monitor)
     {
         this.config = config;
+        this.channel = channel.Trim().TrimStart('@').ToLowerInvariant();
         this.publish = publish;
         this.monitor = monitor;
     }
@@ -21,7 +23,6 @@ internal sealed class TwitchIrcClient
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         int delay = Math.Clamp(config.ReconnectDelaySeconds, 3, 120);
-        string channel = config.ChannelName.Trim().TrimStart('@').ToLowerInvariant();
 
         while (!cancellationToken.IsCancellationRequested)
         {
