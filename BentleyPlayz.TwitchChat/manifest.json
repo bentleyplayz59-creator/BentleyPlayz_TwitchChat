@@ -1,0 +1,9 @@
+{
+  "Name": "BentleyPlayz Twitch Chat Integration",
+  "Author": "Bentley Playz",
+  "Version": "0.1.0",
+  "Description": "Displays Twitch chat messages, Channel Point redemptions, and new followers in Stardew Valley's in-game chat.",
+  "UniqueID": "BentleyPlayz.TwitchChat",
+  "EntryDll": "BentleyPlayz.TwitchChat.dll",
+  "MinimumApiVersion": "4.0.0"
+}

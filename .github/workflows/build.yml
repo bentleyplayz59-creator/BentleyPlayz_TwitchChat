@@ -1,0 +1,51 @@
+name: Build Twitch Chat Mod
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+
+      - name: Build mod
+        run: dotnet build BentleyPlayz.TwitchChat/BentleyPlayz.TwitchChat.csproj --configuration Release
+
+      - name: Prepare correctly rooted mod folder
+        run: |
+          mkdir -p staging/BentleyPlayz.TwitchChat
+          cp BentleyPlayz.TwitchChat/bin/Release/net6.0/BentleyPlayz.TwitchChat.dll staging/BentleyPlayz.TwitchChat/
+          cp BentleyPlayz.TwitchChat/manifest.json staging/BentleyPlayz.TwitchChat/
+          cp BentleyPlayz.TwitchChat/README.md staging/BentleyPlayz.TwitchChat/
+
+      - name: Package mod ZIP
+        run: |
+          cd staging
+          zip -r ../BentleyPlayz.TwitchChat.zip BentleyPlayz.TwitchChat
+
+      - name: Verify ZIP root and manifest
+        run: |
+          unzip -l BentleyPlayz.TwitchChat.zip
+          unzip -Z1 BentleyPlayz.TwitchChat.zip | grep -Fx 'BentleyPlayz.TwitchChat/manifest.json'
+          unzip -Z1 BentleyPlayz.TwitchChat.zip | grep -Fx 'BentleyPlayz.TwitchChat/BentleyPlayz.TwitchChat.dll'
+
+      - name: Upload mod artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BentleyPlayz.TwitchChat
+          path: BentleyPlayz.TwitchChat.zip
+          if-no-files-found: error
