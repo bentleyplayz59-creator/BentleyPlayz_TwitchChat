@@ -43,7 +43,7 @@ The mod creates `config.json` in its mod folder. Available settings include:
 - `ReconnectDelaySeconds`: delay before reconnecting.
 
 ## Connection and privacy
-The mod joins the configured public Twitch channel as an anonymous `justinfan` viewer. It does not authenticate as a Twitch account and cannot access account-specific events or send chat messages.
+The mod joins its hardcoded public Twitch channel as an anonymous `justinfan` viewer. It does not authenticate as a Twitch account and cannot access account-specific events or send chat messages.
 
 ## Support
 For installation help or bug reports, join the [BentleyPlayz Discord Support Server](https://discord.gg/g88sJZpdq9). Include your Stardew Valley version, SMAPI version, and SMAPI log when reporting a problem.
