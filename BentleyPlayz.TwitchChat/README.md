@@ -1,49 +1,50 @@
 # BentleyPlayz Twitch Chat Integration
 
-A SMAPI mod that displays Twitch activity in Stardew Valley's in-game chat.
+A SMAPI mod that displays live public Twitch chat messages in Stardew Valley's in-game chat.
 
 ## Features
 
-- Live Twitch chat messages
-- Channel Point custom and automatic reward redemptions, including optional viewer input
-- New follower notifications
-- Independent config switches and message templates
-- Background EventSub WebSocket connection with automatic reconnect
+- Reads public Twitch chat using an anonymous IRC connection.
+- Requires only the channel's Twitch username.
+- No Twitch login, OAuth token, refresh token, Client ID, or API key.
+- Reconnects automatically if the chat connection drops.
+- Configurable message format and in-game display duration.
+
+This is a chat-only integration. It does not read follows, subscriptions, Channel Point redemptions, or send messages to Twitch.
 
 ## Install
 
 1. Install SMAPI.
-2. Download the built mod ZIP from GitHub Actions.
+2. Download the installable ZIP from the GitHub Releases page.
 3. Extract the ZIP into the game's Mods folder. The archive contains the `BentleyPlayz.TwitchChat` root folder.
 4. Run the game once to generate `config.json`.
-5. Close the game, edit `Mods/BentleyPlayz.TwitchChat/config.json`, then launch again.
+5. Set `ChannelName` to the Twitch channel username (without the @ symbol).
+6. Launch the game and enter a save.
 
-## Twitch configuration
+## Configuration
 
-Set these fields in the generated config:
+The generated config contains only these settings:
 
-- `ChannelName`: the broadcaster's Twitch login.
-- `ClientId`: the Twitch application's client ID.
-- `AccessToken`: a user access token for the broadcaster account.
+- `Enabled`: turns the integration on or off.
+- `ChannelName`: the public Twitch channel to read.
+- `ShowChatMessages`: displays or hides incoming messages.
+- `ChatFormat`: supports `{user}` and `{message}`.
+- `MessageDurationMilliseconds`: in-game message duration.
+- `ReconnectDelaySeconds`: delay before reconnecting after a disconnect.
 
-Required scopes for the enabled features:
+Example:
 
-- Chat: `user:read:chat`
-- Follows: `moderator:read:followers`
-- Channel Point redemptions: `channel:read:redemptions`
+```json
+{
+  "Enabled": true,
+  "ChannelName": "yourchannel",
+  "ShowChatMessages": true,
+  "ChatFormat": "[Twitch] {user}: {message}",
+  "MessageDurationMilliseconds": 6000,
+  "ReconnectDelaySeconds": 10
+}
+```
 
-The authenticated user must be the broadcaster for these subscriptions. The Twitch app's Client ID must match the app that issued the token.
+## Connection details
 
-**Keep config.json private.** It contains OAuth credentials. Never commit it, post it publicly, or include it in bug reports. This repository intentionally contains no personal credentials.
-
-## Message templates
-
-Supported placeholders:
-
-- Chat: `{user}`, `{message}`
-- Redemption: `{user}`, `{reward}`, `{message}`
-- Follow: `{user}`
-
-## Notes
-
-This early implementation reads Twitch EventSub events and posts them to the local Stardew chat; it does not send messages back to Twitch. Twitch access tokens must remain valid and include the required scopes. If Twitch rejects a subscription, the SMAPI log records the failing event type and response.
+The mod connects to Twitch's public IRC-over-WebSocket chat endpoint as an anonymous `justinfan` viewer and joins the configured public channel. It does not authenticate as your Twitch account and cannot send messages or access account-specific events.

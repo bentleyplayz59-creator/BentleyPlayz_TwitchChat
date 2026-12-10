@@ -10,34 +10,39 @@ public sealed class ModEntry : Mod
     private readonly ConcurrentQueue<string> pendingMessages = new();
     private ModConfig config = new();
     private CancellationTokenSource? lifetime;
-    private TwitchEventSubClient? twitch;
+    private TwitchIrcClient? twitch;
 
     public override void Entry(IModHelper helper)
     {
         config = helper.ReadConfig<ModConfig>();
         helper.Events.GameLoop.UpdateTicked += OnUpdateTicked;
         helper.Events.GameLoop.GameLaunched += OnGameLaunched;
-        Monitor.Log("Twitch Chat Integration loaded. Configure config.json, then launch or reload the game.", LogLevel.Info);
+        Monitor.Log("Twitch Chat Integration loaded. Set ChannelName in config.json; no Twitch login or API credentials are needed.", LogLevel.Info);
     }
 
     private void OnGameLaunched(object? sender, StardewModdingAPI.Events.GameLaunchedEventArgs e)
     {
         if (!config.Enabled)
         {
-            Monitor.Log("Twitch integration is disabled in config.json.", LogLevel.Info);
+            Monitor.Log("Twitch chat is disabled in config.json.", LogLevel.Info);
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(config.ChannelName) ||
-            string.IsNullOrWhiteSpace(config.ClientId) ||
-            string.IsNullOrWhiteSpace(config.AccessToken))
+        if (!config.ShowChatMessages)
         {
-            Monitor.Log("Twitch is not configured yet. Add ChannelName, ClientId, and AccessToken to config.json.", LogLevel.Warn);
+            Monitor.Log("Twitch chat message display is disabled in config.json.", LogLevel.Info);
+            return;
+        }
+
+        string channel = config.ChannelName.Trim().TrimStart('@');
+        if (string.IsNullOrWhiteSpace(channel))
+        {
+            Monitor.Log("Twitch is not configured yet. Set ChannelName in config.json to the channel username.", LogLevel.Warn);
             return;
         }
 
         lifetime = new CancellationTokenSource();
-        twitch = new TwitchEventSubClient(
+        twitch = new TwitchIrcClient(
             config,
             message => pendingMessages.Enqueue(message),
             Monitor);
@@ -61,7 +66,6 @@ public sealed class ModEntry : Mod
             if (chatBox is null)
                 return;
 
-            // Reflection keeps this compatible with minor ChatBox signature changes.
             MethodInfo? method = chatBox.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public)
                 .FirstOrDefault(m =>
                 {
@@ -83,7 +87,7 @@ public sealed class ModEntry : Mod
         }
         catch (Exception ex)
         {
-            Monitor.Log($"Couldn't display a Twitch event in game chat: {ex.GetBaseException().Message}", LogLevel.Warn);
+            Monitor.Log($"Couldn't display a Twitch chat message in game: {ex.GetBaseException().Message}", LogLevel.Warn);
         }
     }
 }
