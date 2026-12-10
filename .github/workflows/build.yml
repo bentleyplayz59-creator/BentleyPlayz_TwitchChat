@@ -3,6 +3,7 @@ name: Build Twitch Chat Mod
 on:
   push:
     branches: [ main ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -149,7 +150,7 @@ jobs:
           PY
 
       - name: Publish the single ZIP as a GitHub Release asset
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
@@ -161,3 +162,14 @@ jobs:
           files: BentleyPlayz.TwitchChat.zip
           fail_on_unmatched_files: true
           generate_release_notes: false
+
+      - name: Publish versioned GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: BentleyPlayz Twitch Chat Integration ${{ github.ref_name }}
+          body: |
+            Installable SMAPI mod. Download **BentleyPlayz.TwitchChat.zip** and extract the included `BentleyPlayz.TwitchChat/` folder into Mods.
+          files: BentleyPlayz.TwitchChat.zip
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
