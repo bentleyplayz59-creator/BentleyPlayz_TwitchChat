@@ -5,7 +5,7 @@ A SMAPI mod that displays Twitch activity in Stardew Valley's in-game chat.
 ## Features
 
 - Live Twitch chat messages
-- Channel Point custom reward redemptions, including the viewer's optional input
+- Channel Point custom and automatic reward redemptions, including optional viewer input
 - New follower notifications
 - Independent config switches and message templates
 - Background EventSub WebSocket connection with automatic reconnect
@@ -46,4 +46,4 @@ Supported placeholders:
 
 ## Notes
 
-This is an early implementation. It reads Twitch EventSub events and posts them to the local Stardew chat; it does not send messages back to Twitch. Twitch access tokens must remain valid and include the required scopes. If Twitch rejects a subscription, the SMAPI log records the failing event type and response.
+This early implementation reads Twitch EventSub events and posts them to the local Stardew chat; it does not send messages back to Twitch. Twitch access tokens must remain valid and include the required scopes. If Twitch rejects a subscription, the SMAPI log records the failing event type and response.

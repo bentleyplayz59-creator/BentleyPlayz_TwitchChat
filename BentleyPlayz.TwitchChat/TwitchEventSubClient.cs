@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Headers;
 using System.Net.WebSockets;
 using System.Text;
@@ -27,7 +26,6 @@ internal sealed class TwitchEventSubClient
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         int delay = Math.Clamp(config.ReconnectDelaySeconds, 3, 120);
-
         while (!cancellationToken.IsCancellationRequested)
         {
             try
@@ -131,8 +129,12 @@ internal sealed class TwitchEventSubClient
                 new { broadcaster_user_id = broadcasterId, moderator_user_id = broadcasterId }, sessionId, ct);
 
         if (config.ShowChannelPointRedemptions)
+        {
             await CreateSubscriptionAsync("channel.channel_points_custom_reward_redemption.add", "1",
                 new { broadcaster_user_id = broadcasterId }, sessionId, ct);
+            await CreateSubscriptionAsync("channel.channel_points_automatic_reward_redemption.add", "1",
+                new { broadcaster_user_id = broadcasterId }, sessionId, ct);
+        }
     }
 
     private async Task CreateSubscriptionAsync(string type, string version, object condition, string sessionId, CancellationToken ct)
@@ -179,10 +181,15 @@ internal sealed class TwitchEventSubClient
                 PublishFormatted(config.FollowFormat, ("user", user));
                 break;
             }
-            case "channel.channel_points_custom_reward_redemption.add" when config.ShowChannelPointRedemptions:
+            case "channel.channel_points_custom_reward_redemption.add"
+                when config.ShowChannelPointRedemptions:
+            case "channel.channel_points_automatic_reward_redemption.add"
+                when config.ShowChannelPointRedemptions:
             {
                 string user = GetString(ev, "user_name", "someone");
-                string reward = ev.TryGetProperty("reward", out JsonElement rewardData) ? GetString(rewardData, "title", "a reward") : "a reward";
+                string reward = ev.TryGetProperty("reward", out JsonElement rewardData)
+                    ? GetString(rewardData, "title", "a reward")
+                    : "a reward";
                 string message = GetString(ev, "user_input", "");
                 PublishFormatted(config.RedemptionFormat, ("user", user), ("reward", reward), ("message", message));
                 break;
