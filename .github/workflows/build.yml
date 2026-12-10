@@ -14,16 +14,71 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout mod source
         uses: actions/checkout@v4
+
+      - name: Checkout Stardew reference assemblies
+        uses: actions/checkout@v4
+        with:
+          repository: StardewModders/mod-reference-assemblies
+          ref: 0141355fecb8536715ecff22f99374b5e632cbed
+          path: stardew-reference-assemblies
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 6.0.x
 
+      - name: Verify build references
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("stardew-reference-assemblies")
+          required = [
+              "Stardew Valley.dll",
+              "StardewModdingAPI.dll",
+              "StardewValley.GameData.dll",
+              "MonoGame.Framework.dll",
+              "xTile.dll",
+          ]
+          missing = [name for name in required if not (root / name).is_file()]
+          if missing:
+              raise SystemExit("Missing required Stardew reference assemblies: " + ", ".join(missing))
+          if not (root / "smapi-internal").is_dir():
+              raise SystemExit("Missing smapi-internal reference folder.")
+          print("Reference assemblies are present.")
+          PY
+
       - name: Build mod
-        run: dotnet build BentleyPlayz.TwitchChat/BentleyPlayz.TwitchChat.csproj --configuration Release
+        run: dotnet build BentleyPlayz.TwitchChat/BentleyPlayz.TwitchChat.csproj --configuration Release -p:GamePath="${GITHUB_WORKSPACE}/stardew-reference-assemblies"
+
+      - name: Validate build output
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          mod = Path("BentleyPlayz.TwitchChat")
+          output = mod / "bin" / "Release" / "net6.0"
+          dll = output / "BentleyPlayz.TwitchChat.dll"
+          manifest = mod / "manifest.json"
+          readme = mod / "README.md"
+
+          for path in (dll, manifest, readme):
+              if not path.is_file():
+                  raise SystemExit(f"Required build/package file is missing: {path}")
+
+          data = json.loads(manifest.read_text(encoding="utf-8"))
+          if data.get("UniqueID") != "BentleyPlayz.TwitchChat":
+              raise SystemExit("manifest.json has an unexpected UniqueID.")
+          if data.get("EntryDll") != dll.name:
+              raise SystemExit("manifest.json EntryDll does not match the compiled DLL.")
+          print("Build output, manifest identity, and entry DLL verified.")
+          PY
 
       - name: Prepare correctly rooted mod folder
         run: |
@@ -32,16 +87,66 @@ jobs:
           cp BentleyPlayz.TwitchChat/manifest.json staging/BentleyPlayz.TwitchChat/
           cp BentleyPlayz.TwitchChat/README.md staging/BentleyPlayz.TwitchChat/
 
-      - name: Package mod ZIP
+      - name: Package mod ZIP from parent directory
         run: |
           cd staging
           zip -r ../BentleyPlayz.TwitchChat.zip BentleyPlayz.TwitchChat
 
-      - name: Verify ZIP root and manifest
+      - name: Verify ZIP structure and contents
+        shell: bash
         run: |
-          unzip -l BentleyPlayz.TwitchChat.zip
-          unzip -Z1 BentleyPlayz.TwitchChat.zip | grep -Fx 'BentleyPlayz.TwitchChat/manifest.json'
-          unzip -Z1 BentleyPlayz.TwitchChat.zip | grep -Fx 'BentleyPlayz.TwitchChat/BentleyPlayz.TwitchChat.dll'
+          python3 - <<'PY'
+          import json
+          from pathlib import PurePosixPath
+          from zipfile import ZipFile
+
+          archive = "BentleyPlayz.TwitchChat.zip"
+          root = "BentleyPlayz.TwitchChat"
+          expected = {
+              f"{root}/",
+              f"{root}/manifest.json",
+              f"{root}/BentleyPlayz.TwitchChat.dll",
+              f"{root}/README.md",
+          }
+
+          with ZipFile(archive, "r") as zf:
+              names = zf.namelist()
+              if len(names) != len(set(names)):
+                  raise SystemExit("ZIP contains duplicate entries.")
+              if set(names) != expected:
+                  missing = sorted(expected - set(names))
+                  unexpected = sorted(set(names) - expected)
+                  raise SystemExit(
+                      f"ZIP structure mismatch. Missing={missing}; unexpected={unexpected}"
+                  )
+
+              roots = {PurePosixPath(name).parts[0] for name in names}
+              if roots != {root}:
+                  raise SystemExit(f"ZIP must have exactly one top-level folder named {root}.")
+
+              for name in names:
+                  path = PurePosixPath(name)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe ZIP path: {name}")
+
+              bad_file = zf.testzip()
+              if bad_file is not None:
+                  raise SystemExit(f"ZIP CRC check failed for: {bad_file}")
+
+              manifest = json.loads(zf.read(f"{root}/manifest.json").decode("utf-8"))
+              if manifest.get("UniqueID") != "BentleyPlayz.TwitchChat":
+                  raise SystemExit("ZIP manifest UniqueID is incorrect.")
+              if manifest.get("EntryDll") != "BentleyPlayz.TwitchChat.dll":
+                  raise SystemExit("ZIP manifest EntryDll is incorrect.")
+
+              if any(name.lower().endswith("config.json") for name in names):
+                  raise SystemExit("ZIP must not contain local config.json or credentials.")
+
+          print("ZIP validation passed.")
+          print("Verified layout:")
+          for name in sorted(expected):
+              print("  " + name)
+          PY
 
       - name: Upload mod artifact
         uses: actions/upload-artifact@v4
