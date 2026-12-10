@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -87,12 +87,12 @@ jobs:
           cp BentleyPlayz.TwitchChat/manifest.json staging/BentleyPlayz.TwitchChat/
           cp BentleyPlayz.TwitchChat/README.md staging/BentleyPlayz.TwitchChat/
 
-      - name: Package mod ZIP from parent directory
+      - name: Package the single mod ZIP
         run: |
           cd staging
           zip -r ../BentleyPlayz.TwitchChat.zip BentleyPlayz.TwitchChat
 
-      - name: Verify ZIP structure and contents
+      - name: Verify the single ZIP structure and contents
         shell: bash
         run: |
           python3 - <<'PY'
@@ -142,15 +142,22 @@ jobs:
               if any(name.lower().endswith("config.json") for name in names):
                   raise SystemExit("ZIP must not contain local config.json or credentials.")
 
-          print("ZIP validation passed.")
-          print("Verified layout:")
+          print("Single mod ZIP validation passed.")
+          print("Verified archive: BentleyPlayz.TwitchChat.zip")
           for name in sorted(expected):
               print("  " + name)
           PY
 
-      - name: Upload mod artifact
-        uses: actions/upload-artifact@v4
+      - name: Publish the single ZIP as a GitHub Release asset
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
         with:
-          name: BentleyPlayz.TwitchChat
-          path: BentleyPlayz.TwitchChat.zip
-          if-no-files-found: error
+          tag_name: build-${{ github.run_number }}
+          name: BentleyPlayz Twitch Chat Integration build ${{ github.run_number }}
+          body: |
+            Automated SMAPI mod build.
+
+            Download **BentleyPlayz.TwitchChat.zip**. This is the single installable ZIP and contains the BentleyPlayz.TwitchChat folder at its root.
+          files: BentleyPlayz.TwitchChat.zip
+          fail_on_unmatched_files: true
+          generate_release_notes: false
